@@ -7,11 +7,8 @@ use crate::OrderDirection;
 use crate::TIDAL_API_BASE_URL;
 use crate::TidalClient;
 use crate::artist::ArtistSummary;
-use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use stream_download::storage::memory::MemoryStorageProvider;
-use stream_download::{Settings, StreamDownload};
 
 /// Represents a track from the Tidal catalog.
 ///
@@ -98,9 +95,6 @@ pub struct FavoriteTrack {
 }
 
 /// A suggested track from a track recommendations response.
-///
-/// This structure wraps a recommended track along with information
-/// about the sources that suggested it.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct SuggestedTrack {
@@ -112,27 +106,7 @@ struct SuggestedTrack {
 
 impl TidalClient {
     /// Get streaming information for a track at the specified audio quality.
-    ///
-    /// This method retrieves the streaming URLs and metadata needed to
-    /// play a track at the requested quality level.
-    ///
-    /// # Arguments
-    ///
-    /// * `track_id` - The unique identifier of the track
-    /// * `audio_quality` - The desired audio quality level
-    ///
-    /// # Returns
-    ///
-    /// Returns a `TrackStream` containing streaming URLs and metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let stream = client.track_stream(123456789, tidalrs::AudioQuality::Lossless).await?;
-    /// println!("Stream URL: {}", stream.primary_url().unwrap());
-    /// ```
-    #[allow(clippy::too_many_arguments)]
-    pub async fn track_stream(
+    pub fn track_stream(
         &self,
         track_id: u64,
         audio_quality: AudioQuality,
@@ -143,7 +117,7 @@ impl TidalClient {
             AudioQuality::Low => "LOW",
             AudioQuality::High => "HIGH",
             AudioQuality::Lossless => "LOSSLESS",
-            AudioQuality::HiResLossless => "HI_RES_LOSSLESS", // HI_RES_LOSSLESS here, but HIRES_LOSSLESS elsewhere
+            AudioQuality::HiResLossless => "HI_RES_LOSSLESS",
         };
 
         let params = serde_json::json!({
@@ -152,30 +126,13 @@ impl TidalClient {
             "assetpresentation": "FULL"
         });
 
-        let resp: TrackStream = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: TrackStream = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get track information by ID.
-    ///
-    /// # Arguments
-    ///
-    /// * `track_id` - The unique identifier of the track
-    ///
-    /// # Returns
-    ///
-    /// Returns a `Track` structure with all available metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let track = client.track(123456789).await?;
-    /// println!("Track: {} by {}", track.title, track.artists[0].name);
-    /// ```
-    pub async fn track(&self, track_id: u64) -> Result<Track, Error> {
+    pub fn track(&self, track_id: u64) -> Result<Track, Error> {
         let url = format!("{TIDAL_API_BASE_URL}/tracks/{track_id}");
 
         let params = serde_json::json!({
@@ -184,40 +141,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: Track = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: Track = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get recommended tracks for a specific track with pagination support.
-    ///
-    /// This method retrieves tracks that Tidal recommends based on the
-    /// specified track's characteristics and user preferences.
-    ///
-    /// # Arguments
-    ///
-    /// * `track_id` - The unique identifier of the track
-    /// * `offset` - Number of recommendations to skip (default: 0)
-    /// * `limit` - Maximum number of recommendations to return (default: 20)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of recommended tracks.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let recommendations = client.track_recommendations(123456789, Some(0), Some(20)).await?;
-    /// for track in recommendations.items {
-    ///     println!("Suggested: {} by {}", 
-    ///         track.title,
-    ///         track.artists[0].name
-    ///     );
-    /// }
-    /// ```
-    pub async fn track_recommendations(
+    pub fn track_recommendations(
         &self,
         track_id: u64,
         offset: Option<u32>,
@@ -234,9 +164,7 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<SuggestedTrack> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<SuggestedTrack> = self.do_request("GET", &url, Some(params), None)?;
 
         let tracks = List {
             items: resp.items.into_iter().map(|s| s.track).collect(),
@@ -250,26 +178,7 @@ impl TidalClient {
     }
 
     /// Get detailed playback information for a track.
-    ///
-    /// This method provides technical details about the track's audio
-    /// including manifest information, replay gain, and peak amplitude.
-    ///
-    /// # Arguments
-    ///
-    /// * `track_id` - The unique identifier of the track
-    /// * `audio_quality` - The desired audio quality level
-    ///
-    /// # Returns
-    ///
-    /// Returns a `TrackPlaybackInfo` containing technical playback metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let playback_info = client.track_playback_info(123456789, tidalrs::AudioQuality::Lossless).await?;
-    /// println!("Sample rate: {} Hz", playback_info.sample_rate.unwrap_or(0));
-    /// ```
-    pub async fn track_playback_info(
+    pub fn track_playback_info(
         &self,
         track_id: u64,
         audio_quality: AudioQuality,
@@ -282,36 +191,14 @@ impl TidalClient {
             "assetpresentation": "FULL"
         });
 
-        let resp: TrackPlaybackInfo = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: TrackPlaybackInfo = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get DASH playback information for a track.
-    ///
-    /// This method provides DASH-specific playback information including
-    /// manifest data and audio quality details for streaming.
-    ///
-    /// # Arguments
-    ///
-    /// * `track_id` - The unique identifier of the track
-    /// * `audio_quality` - The desired audio quality level
-    ///
-    /// # Returns
-    ///
-    /// Returns a `TrackDashPlaybackInfo` containing DASH streaming metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let dash_info = client.track_dash_playback_info(123456789, tidalrs::AudioQuality::Lossless).await?;
-    /// let manifest = dash_info.unpack_manifest()?;
-    /// println!("DASH manifest: {}", manifest);
-    /// ```
     #[allow(clippy::too_many_arguments)]
-    pub async fn track_dash_playback_info(
+    pub fn track_dash_playback_info(
         &self,
         track_id: u64,
         audio_quality: AudioQuality,
@@ -322,7 +209,7 @@ impl TidalClient {
             AudioQuality::Low => "LOW",
             AudioQuality::High => "HIGH",
             AudioQuality::Lossless => "LOSSLESS",
-            AudioQuality::HiResLossless => "HI_RES_LOSSLESS", // HI_RES_LOSSLESS here, but HIRES_LOSSLESS elsewhere
+            AudioQuality::HiResLossless => "HI_RES_LOSSLESS",
         };
 
         let params = serde_json::json!({
@@ -332,35 +219,13 @@ impl TidalClient {
             "countryCode": self.get_country_code(),
         });
 
-        let resp: TrackDashPlaybackInfo = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: TrackDashPlaybackInfo = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get the authenticated user's favorite tracks with pagination and sorting.
-    ///
-    /// # Arguments
-    ///
-    /// * `offset` - Number of tracks to skip (default: 0)
-    /// * `limit` - Maximum number of tracks to return (default: 100)
-    /// * `order` - Sort order (default: Date)
-    /// * `order_direction` - Sort direction (default: Desc)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of tracks the user has favorited.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let favorites = client.favorite_tracks(None, Some(10), None, None).await?;
-    /// for favorite in favorites.items {
-    ///     println!("Favorite: {}", favorite.item.title);
-    /// }
-    /// ```
-    pub async fn favorite_tracks(
+    pub fn favorite_tracks(
         &self,
         offset: Option<u32>,
         limit: Option<u32>,
@@ -385,26 +250,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<FavoriteTrack> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<FavoriteTrack> = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Add a track to the authenticated user's favorites.
-    ///
-    /// # Arguments
-    ///
-    /// * `track_id` - The unique identifier of the track to favorite
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// client.add_favorite_track(123456789).await?;
-    /// println!("Track added to favorites!");
-    /// ```
-    pub async fn add_favorite_track(&self, track_id: u64) -> Result<(), Error> {
+    pub fn add_favorite_track(&self, track_id: u64) -> Result<(), Error> {
         let user_id = self
             .get_user_id()
             .ok_or(Error::UserAuthenticationRequired)?;
@@ -417,26 +269,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let _: Value = self
-            .do_request(Method::POST, &url, Some(params), None)
-            .await?;
+        let _: Value = self.do_request("POST", &url, Some(params), None)?;
 
         Ok(())
     }
 
     /// Remove a track from the authenticated user's favorites.
-    ///
-    /// # Arguments
-    ///
-    /// * `track_id` - The unique identifier of the track to remove from favorites
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// client.remove_favorite_track(123456789).await?;
-    /// println!("Track removed from favorites!");
-    /// ```
-    pub async fn remove_favorite_track(&self, track_id: u64) -> Result<(), Error> {
+    pub fn remove_favorite_track(&self, track_id: u64) -> Result<(), Error> {
         let user_id = self
             .get_user_id()
             .ok_or(Error::UserAuthenticationRequired)?;
@@ -448,9 +287,7 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let _: Value = self
-            .do_request(Method::DELETE, &url, Some(params), None)
-            .await?;
+        let _: Value = self.do_request("DELETE", &url, Some(params), None)?;
 
         Ok(())
     }
@@ -504,7 +341,7 @@ pub struct TrackPlaybackInfo {
     pub bit_depth: Option<u8>,
     /// Base64-encoded manifest data
     ///
-    /// Use unpack_manifest() to get the decoded manifest. Crates that support MPEG-DASH playback should be able to use this manifest to play the track.
+    /// Use unpack_manifest() to get the decoded manifest.
     pub manifest: String,
     /// Hash of the manifest for verification
     pub manifest_hash: String,
@@ -521,9 +358,6 @@ pub struct TrackPlaybackInfo {
 }
 
 /// DASH-specific playback information for a track.
-///
-/// This structure contains DASH streaming metadata including
-/// manifest information and audio quality details.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct TrackDashPlaybackInfo {
@@ -541,7 +375,7 @@ pub struct TrackDashPlaybackInfo {
     pub bit_depth: Option<u32>,
     /// Base64-encoded manifest data
     ///
-    /// Use unpack_manifest() to get the decoded manifest. Crates that support MPEG-DASH playback should be able to use this manifest to play the track.
+    /// Use unpack_manifest() to get the decoded manifest.
     pub manifest: String,
     /// Hash of the manifest for verification
     pub manifest_hash: String,
@@ -558,23 +392,7 @@ pub struct TrackDashPlaybackInfo {
 }
 
 impl TrackPlaybackInfo {
-    /// Decode the base64-encoded manifest, which may be either XML or JSON string
-    ///
-    /// # Returns
-    ///
-    /// Returns the decoded manifest as a UTF-8 string.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `base64::DecodeError` if the manifest cannot be decoded.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let dash_info = client.track_dash_playback_info(123456789, tidalrs::AudioQuality::Lossless).await?;
-    /// let manifest = dash_info.unpack_manifest()?;
-    /// println!("DASH manifest: {}", manifest);
-    /// ```
+    /// Decode the base64-encoded manifest, which may be either XML or JSON string.
     pub fn unpack_manifest(&self) -> Result<String, base64::DecodeError> {
         use base64::Engine;
         let decoded = base64::engine::general_purpose::STANDARD.decode(self.manifest.as_bytes())?;
@@ -585,22 +403,6 @@ impl TrackPlaybackInfo {
 
 impl TrackDashPlaybackInfo {
     /// Decode the base64-encoded DASH manifest.
-    ///
-    /// # Returns
-    ///
-    /// Returns the decoded manifest as a UTF-8 string.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `base64::DecodeError` if the manifest cannot be decoded.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let dash_info = client.track_dash_playback_info(123456789, tidalrs::AudioQuality::Lossless).await?;
-    /// let manifest = dash_info.unpack_manifest()?;
-    /// println!("DASH manifest: {}", manifest);
-    /// ```
     pub fn unpack_manifest(&self) -> Result<String, base64::DecodeError> {
         use base64::Engine;
         let decoded = base64::engine::general_purpose::STANDARD.decode(self.manifest.as_bytes())?;
@@ -611,56 +413,7 @@ impl TrackDashPlaybackInfo {
 
 impl TrackStream {
     /// Get the primary streaming URL for the track.
-    ///
-    /// # Returns
-    ///
-    /// Returns the first URL from the URLs list, which is typically
-    /// the primary streaming endpoint.
     pub fn primary_url(&self) -> Option<&str> {
-        self.urls.get(0).map(|s| s.as_str())
-    }
-
-    /// Get a buffered, seekable stream of the track.
-    ///
-    /// This method downloads the track to memory and provides a seekable
-    /// stream that can be used with audio libraries like rodio.
-    ///
-    /// While this function is async, the returned stream is sync.
-    ///
-    /// # Returns
-    ///
-    /// Returns a `StreamDownload` that can be used to read the audio data.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let track_stream = client.track_stream(123456789, tidalrs::AudioQuality::Lossless).await?;
-    /// let stream = track_stream.stream().await?;
-    ///
-    /// tokio::task::spawn_blocking(move || {
-    ///     let device_handle = rodio::OutputStreamBuilder::open_default_stream().unwrap();
-    ///     let sink = rodio::Sink::connect_new(device_handle.mixer());
-    ///     sink.append(rodio::Decoder::new(stream).unwrap());
-    ///     sink.play();
-    ///     sink.sleep_until_end();
-    /// })
-    /// .await
-    /// .unwrap();
-    /// ```
-    pub async fn stream(&self) -> Result<StreamDownload<MemoryStorageProvider>, Error> {
-        let url: reqwest::Url = match self.primary_url() {
-            Some(url) => url.parse().expect("Failed to parse stream URL"),
-            None => return Err(Error::NoPrimaryUrl),
-        };
-
-        let reader =
-            match StreamDownload::new_http(url, MemoryStorageProvider, Settings::default()).await {
-                Ok(reader) => reader,
-                Err(e) => {
-                    return Err(Error::StreamInitializationError(e.to_string()));
-                }
-            };
-
-        Ok(reader)
+        self.urls.first().map(|s| s.as_str())
     }
 }

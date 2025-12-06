@@ -9,8 +9,7 @@
 
 use tidalrs::{Authz, TidalClient};
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging
     env_logger::init();
 
@@ -38,7 +37,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get user's existing playlists
     println!("Getting user's playlists...");
-    let playlists = client.user_playlists(Some(0), Some(20)).await?;
+    let playlists = client.user_playlists(Some(0), Some(20))?;
 
     println!("Found {} playlists:", playlists.total);
     for playlist in &playlists.items {
@@ -50,12 +49,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create a new playlist
     println!("\nCreating a new playlist...");
-    let new_playlist = client
-        .create_playlist(
-            "TidalRS Test Playlist",
-            "A test playlist created with TidalRS",
-        )
-        .await?;
+    let new_playlist = client.create_playlist(
+        "TidalRS Test Playlist",
+        "A test playlist created with TidalRS",
+    )?;
 
     println!(
         "Created playlist: {} ({})",
@@ -68,7 +65,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     query.limit = Some(5);
     query.search_types = Some(vec![tidalrs::ResourceType::Track]);
 
-    let search_results = client.search(query).await?;
+    let search_results = client.search(query)?;
 
     if search_results.tracks.items.is_empty() {
         println!("No tracks found to add to playlist");
@@ -90,28 +87,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get the playlist again to get the current etag
-    let playlist_with_etag = client.playlist(&new_playlist.uuid).await?;
+    let playlist_with_etag = client.playlist(&new_playlist.uuid)?;
     let etag = playlist_with_etag
         .etag
         .as_ref()
         .ok_or("Playlist etag not found")?;
 
-    client
-        .add_tracks_to_playlist(
-            &new_playlist.uuid,
-            etag,
-            track_ids,
-            false, // Don't allow duplicates
-        )
-        .await?;
+    client.add_tracks_to_playlist(
+        &new_playlist.uuid,
+        etag,
+        track_ids,
+        false, // Don't allow duplicates
+    )?;
 
     println!("Tracks added successfully!");
 
     // List tracks in the playlist
     println!("\nTracks in playlist:");
-    let playlist_tracks = client
-        .playlist_tracks(&new_playlist.uuid, Some(0), Some(50))
-        .await?;
+    let playlist_tracks = client.playlist_tracks(&new_playlist.uuid, Some(0), Some(50))?;
 
     for (index, track) in playlist_tracks.items.iter().enumerate() {
         println!(
@@ -132,24 +125,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let track_to_remove = playlist_tracks.items[0].id;
 
         // Get fresh etag
-        let fresh_playlist = client.playlist(&new_playlist.uuid).await?;
+        let fresh_playlist = client.playlist(&new_playlist.uuid)?;
         let fresh_etag = fresh_playlist
             .etag
             .as_ref()
             .ok_or("Playlist etag not found")?;
 
-        client
-            .remove_track_from_playlist(&new_playlist.uuid, fresh_etag, track_to_remove)
-            .await?;
+        client.remove_track_from_playlist(&new_playlist.uuid, fresh_etag, track_to_remove)?;
 
         println!("Track removed successfully!");
     }
 
     // List tracks again to confirm removal
     println!("\nUpdated tracks in playlist:");
-    let updated_tracks = client
-        .playlist_tracks(&new_playlist.uuid, Some(0), Some(50))
-        .await?;
+    let updated_tracks = client.playlist_tracks(&new_playlist.uuid, Some(0), Some(50))?;
 
     for (index, track) in updated_tracks.items.iter().enumerate() {
         println!(

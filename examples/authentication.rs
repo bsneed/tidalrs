@@ -8,14 +8,17 @@
 use std::io::{self, Write};
 use tidalrs::TidalClient;
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging
     env_logger::init();
 
     // Create a client (you'll need to provide your actual client ID and secret)
-    let client_id = "your_client_id";
-    let client_secret = "your_client_secret";
+    let client_id = "VcpGxqJHg5yMwkZc";
+    let client_secret = "UKBcGIBkRwY28iWlv0xT1Sc0xaEfOuySVzfFzcPsIOM=";
+
+    //let client_id = "pwl9ZuoHpfKP4l06";
+    //let client_secret = "wrxt96JlTUUnDe4lyE2jpx06aOUqvPoseKluyftvPGI=";
+
 
     let client = TidalClient::new(client_id.to_string()).with_authz_refresh_callback(|new_authz| {
         println!("Tokens refreshed for user: {}", new_authz.user_id);
@@ -25,7 +28,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Start device authorization
     println!("Starting device authorization...");
-    let device_auth = client.device_authorization().await?;
+    let device_auth = client.device_authorization()?;
 
     println!("\nPlease complete the following steps:");
     println!("1. Visit: {}", device_auth.url);
@@ -39,9 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Complete authorization
     println!("Completing authorization...");
-    let authz_token = client
-        .authorize(&device_auth.device_code, client_secret)
-        .await?;
+    let authz_token = client.authorize(&device_auth.device_code, client_secret)?;
 
     println!("\nAuthentication successful!");
     println!(
@@ -70,7 +71,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("Client is authenticated for user: {}", user_id);
 
             // Try to get user's favorite tracks (requires authentication)
-            match client.favorite_tracks(Some(0), Some(5), None, None).await {
+            match client.favorite_tracks(Some(0), Some(5), None, None) {
                 Ok(favorites) => {
                     println!("Found {} favorite tracks", favorites.total);
                     for fav in &favorites.items {

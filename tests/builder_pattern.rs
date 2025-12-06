@@ -91,6 +91,16 @@ fn test_builder_pattern_with_authz_refresh_callback() {
 }
 
 #[test]
+fn test_builder_pattern_with_max_backoff() {
+    let client =
+        TidalClient::new("test_client_id".to_string()).with_max_backoff_millis(10_000);
+
+    assert_eq!(client.get_max_backoff_millis(), 10_000);
+    assert_eq!(client.get_country_code(), "US"); // Should still be default
+    assert_eq!(client.get_locale(), "en_US"); // Should still be default
+}
+
+#[test]
 fn test_builder_pattern_chaining() {
     let authz = Authz::new(
         "test_access_token".to_string(),
@@ -107,6 +117,7 @@ fn test_builder_pattern_chaining() {
         .with_country_code("DE".to_string())
         .with_locale("de_DE".to_string())
         .with_device_type(DeviceType::Browser)
+        .with_max_backoff_millis(15_000)
         .with_authz_refresh_callback(move |_authz| {
             callback_called_clone.store(true, std::sync::atomic::Ordering::Relaxed);
         });
@@ -116,6 +127,7 @@ fn test_builder_pattern_chaining() {
     assert_eq!(client.get_country_code(), "DE"); // Explicit setting should override authz
     assert_eq!(client.get_locale(), "de_DE");
     assert_eq!(client.get_device_type(), DeviceType::Browser);
+    assert_eq!(client.get_max_backoff_millis(), 15_000);
 
     // Verify authz is stored
     if let Some(stored_authz) = client.get_authz() {
@@ -174,19 +186,11 @@ fn test_builder_pattern_country_code_final_fallback() {
 }
 
 #[test]
-fn test_builder_pattern_with_client() {
-    // Test the with_client method
-    let custom_client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .unwrap();
+fn test_builder_pattern_disable_backoff() {
+    // Test that backoff can be disabled by setting to 0
+    let client = TidalClient::new("test_client_id".to_string()).with_max_backoff_millis(0);
 
-    let client = TidalClient::new("test_client_id".to_string()).with_client(custom_client);
-
-    // The client should be created successfully
-    assert_eq!(client.get_country_code(), "US");
-    assert_eq!(client.get_locale(), "en_US");
-    assert_eq!(client.get_device_type(), DeviceType::Browser);
+    assert_eq!(client.get_max_backoff_millis(), 0);
 }
 
 #[test]
@@ -250,4 +254,51 @@ fn test_tidal_api_error_deserialization_missing_user_message() {
     assert_eq!(error.status, 500);
     assert_eq!(error.sub_status, 4001);
     assert_eq!(error.user_message, "");
+}
+
+#[test]
+fn test_tidal_api_error_display() {
+    let error = TidalApiError {
+        status: 404,
+        sub_status: 1234,
+        user_message: "Not found".to_string(),
+    };
+
+    let display = format!("{}", error);
+    assert!(display.contains("404"));
+    assert!(display.contains("1234"));
+    assert!(display.contains("Not found"));
+}
+
+#[test]
+fn test_authz_new() {
+    let authz = Authz::new(
+        "access".to_string(),
+        "refresh".to_string(),
+        42,
+        Some("NZ".to_string()),
+    );
+
+    assert_eq!(authz.access_token, "access");
+    assert_eq!(authz.refresh_token, "refresh");
+    assert_eq!(authz.user_id, 42);
+    assert_eq!(authz.country_code, Some("NZ".to_string()));
+}
+
+#[test]
+fn test_authz_serialization_roundtrip() {
+    let authz = Authz::new(
+        "test_access".to_string(),
+        "test_refresh".to_string(),
+        99999,
+        Some("SE".to_string()),
+    );
+
+    let json = serde_json::to_string(&authz).unwrap();
+    let deserialized: Authz = serde_json::from_str(&json).unwrap();
+
+    assert_eq!(deserialized.access_token, authz.access_token);
+    assert_eq!(deserialized.refresh_token, authz.refresh_token);
+    assert_eq!(deserialized.user_id, authz.user_id);
+    assert_eq!(deserialized.country_code, authz.country_code);
 }

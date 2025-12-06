@@ -6,7 +6,6 @@ use crate::TIDAL_API_BASE_URL;
 use crate::TidalClient;
 use crate::album::{Album, AlbumType};
 use crate::deserialize_null_default;
-use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -187,53 +186,19 @@ impl ArtistSummary {
 
 impl TidalClient {
     /// Get artist information by ID.
-    ///
-    /// # Arguments
-    ///
-    /// * `artist_id` - The unique identifier of the artist
-    ///
-    /// # Returns
-    ///
-    /// Returns an `Artist` structure with all available metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let artist = client.artist(123456789).await?;
-    /// println!("Artist: {}", artist.name);
-    /// ```
-    pub async fn artist(&self, artist_id: u64) -> Result<Artist, Error> {
+    pub fn artist(&self, artist_id: u64) -> Result<Artist, Error> {
         let url = format!("{TIDAL_API_BASE_URL}/artists/{artist_id}");
         let params = serde_json::json!({
             "countryCode": self.get_country_code(),
             "locale": self.get_locale(),
             "deviceType": self.get_device_type().as_ref(),
         });
-        let resp: Artist = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: Artist = self.do_request("GET", &url, Some(params), None)?;
         Ok(resp)
     }
 
     /// Get biography information for a specific artist.
-    ///
-    /// # Arguments
-    ///
-    /// * `artist_id` - The unique identifier of the artist
-    /// * `include_image_links` - Whether to include image links in the response (default: true)
-    ///
-    /// # Returns
-    ///
-    /// Returns an `ArtistBio` structure containing the biography text, source, and last updated timestamp.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let bio = client.artist_bio(123456789, Some(true)).await?;
-    /// println!("Bio source: {}", bio.source);
-    /// println!("Bio text: {}", bio.text);
-    /// ```
-    pub async fn artist_bio(
+    pub fn artist_bio(
         &self,
         artist_id: u64,
         include_image_links: Option<bool>,
@@ -246,34 +211,12 @@ impl TidalClient {
             "locale": self.get_locale(),
             "deviceType": self.get_device_type().as_ref(),
         });
-        let resp: ArtistBio = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: ArtistBio = self.do_request("GET", &url, Some(params), None)?;
         Ok(resp)
     }
 
     /// Get the authenticated user's favorite artists with pagination and sorting.
-    ///
-    /// # Arguments
-    ///
-    /// * `offset` - Number of artists to skip (default: 0)
-    /// * `limit` - Maximum number of artists to return (default: 100)
-    /// * `order` - Sort order (default: Date)
-    /// * `order_direction` - Sort direction (default: Desc)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of artists the user has favorited.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let favorites = client.favorite_artists(None, Some(10), None, None).await?;
-    /// for artist in favorites.items {
-    ///     println!("Favorite: {}", artist.name);
-    /// }
-    /// ```
-    pub async fn favorite_artists(
+    pub fn favorite_artists(
         &self,
         offset: Option<u32>,
         limit: Option<u32>,
@@ -298,35 +241,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<FavoriteArtist> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<FavoriteArtist> = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get all albums for a specific artist with pagination and filtering.
-    ///
-    /// # Arguments
-    ///
-    /// * `artist_id` - The unique identifier of the artist
-    /// * `offset` - Number of albums to skip (default: 0)
-    /// * `limit` - Maximum number of albums to return (default: 100)
-    /// * `album_type` - Filter by album type (optional)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of albums by the specified artist.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let albums = client.artist_albums(123456789, None, Some(20), None).await?;
-    /// for album in albums.items {
-    ///     println!("Album: {}", album.title);
-    /// }
-    /// ```
-    pub async fn artist_albums(
+    pub fn artist_albums(
         &self,
         artist_id: u64,
         album_type: Option<AlbumType>,
@@ -350,26 +271,13 @@ impl TidalClient {
             params["filter"] = serde_json::Value::String(album_type.as_ref().to_string());
         }
 
-        let resp: List<Album> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<Album> = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Add an artist to the authenticated user's favorites.
-    ///
-    /// # Arguments
-    ///
-    /// * `artist_id` - The unique identifier of the artist to favorite
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// client.add_favorite_artist(123456789).await?;
-    /// println!("Artist added to favorites!");
-    /// ```
-    pub async fn add_favorite_artist(&self, artist_id: u64) -> Result<(), Error> {
+    pub fn add_favorite_artist(&self, artist_id: u64) -> Result<(), Error> {
         let user_id = self
             .get_user_id()
             .ok_or(Error::UserAuthenticationRequired)?;
@@ -382,26 +290,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let _: Value = self
-            .do_request(Method::POST, &url, Some(params), None)
-            .await?;
+        let _: Value = self.do_request("POST", &url, Some(params), None)?;
 
         Ok(())
     }
 
     /// Remove an artist from the authenticated user's favorites.
-    ///
-    /// # Arguments
-    ///
-    /// * `artist_id` - The unique identifier of the artist to remove from favorites
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// client.remove_favorite_artist(123456789).await?;
-    /// println!("Artist removed from favorites!");
-    /// ```
-    pub async fn remove_favorite_artist(&self, artist_id: u64) -> Result<(), Error> {
+    pub fn remove_favorite_artist(&self, artist_id: u64) -> Result<(), Error> {
         let user_id = self
             .get_user_id()
             .ok_or(Error::UserAuthenticationRequired)?;
@@ -413,9 +308,7 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let _: Value = self
-            .do_request(Method::DELETE, &url, Some(params), None)
-            .await?;
+        let _: Value = self.do_request("DELETE", &url, Some(params), None)?;
 
         Ok(())
     }

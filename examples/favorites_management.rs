@@ -9,8 +9,7 @@
 use std::io::{self, Write};
 use tidalrs::{Authz, Order, OrderDirection, TidalClient};
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging
     env_logger::init();
 
@@ -38,14 +37,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get user's favorite tracks
     println!("Getting favorite tracks...");
-    let favorite_tracks = client
-        .favorite_tracks(
-            Some(0),  // offset
-            Some(10), // limit
-            Some(Order::Date),
-            Some(OrderDirection::Desc),
-        )
-        .await?;
+    let favorite_tracks = client.favorite_tracks(
+        Some(0),  // offset
+        Some(10), // limit
+        Some(Order::Date),
+        Some(OrderDirection::Desc),
+    )?;
 
     println!("Found {} favorite tracks:", favorite_tracks.total);
     for (index, fav_track) in favorite_tracks.items.iter().enumerate() {
@@ -65,14 +62,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get user's favorite albums
     println!("\nGetting favorite albums...");
-    let favorite_albums = client
-        .favorite_albums(
-            Some(0),  // offset
-            Some(10), // limit
-            Some(Order::Date),
-            Some(OrderDirection::Desc),
-        )
-        .await?;
+    let favorite_albums = client.favorite_albums(
+        Some(0),  // offset
+        Some(10), // limit
+        Some(Order::Date),
+        Some(OrderDirection::Desc),
+    )?;
 
     println!("Found {} favorite albums:", favorite_albums.total);
     for (index, fav_album) in favorite_albums.items.iter().enumerate() {
@@ -92,14 +87,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get user's favorite artists
     println!("\nGetting favorite artists...");
-    let favorite_artists = client
-        .favorite_artists(
-            Some(0),  // offset
-            Some(10), // limit
-            Some(Order::Date),
-            Some(OrderDirection::Desc),
-        )
-        .await?;
+    let favorite_artists = client.favorite_artists(
+        Some(0),  // offset
+        Some(10), // limit
+        Some(Order::Date),
+        Some(OrderDirection::Desc),
+    )?;
 
     println!("Found {} favorite artists:", favorite_artists.total);
     for (index, fav_artist) in favorite_artists.items.iter().enumerate() {
@@ -107,7 +100,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "  {}. {} (added: {})",
             index + 1,
             fav_artist.item.name,
-            "N/A" // Artist favorites don't include creation date in the current API
+            fav_artist.created
         );
     }
 
@@ -117,7 +110,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     query.limit = Some(1);
     query.search_types = Some(vec![tidalrs::ResourceType::Track]);
 
-    let search_results = client.search(query).await?;
+    let search_results = client.search(query)?;
 
     if search_results.tracks.items.is_empty() {
         println!("No tracks found");
@@ -137,7 +130,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Add track to favorites
     println!("\nAdding track to favorites...");
-    match client.add_favorite_track(track.id).await {
+    match client.add_favorite_track(track.id) {
         Ok(_) => {
             println!("Track added to favorites!");
         }
@@ -152,7 +145,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     album_query.limit = Some(1);
     album_query.search_types = Some(vec![tidalrs::ResourceType::Album]);
 
-    let album_search_results = client.search(album_query).await?;
+    let album_search_results = client.search(album_query)?;
 
     if !album_search_results.albums.items.is_empty() {
         let album = &album_search_results.albums.items[0];
@@ -168,7 +161,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Add album to favorites
         println!("\nAdding album to favorites...");
-        match client.add_favorite_album(album.id).await {
+        match client.add_favorite_album(album.id) {
             Ok(_) => {
                 println!("Album added to favorites!");
             }
@@ -184,7 +177,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     artist_query.limit = Some(1);
     artist_query.search_types = Some(vec![tidalrs::ResourceType::Artist]);
 
-    let artist_search_results = client.search(artist_query).await?;
+    let artist_search_results = client.search(artist_query)?;
 
     if !artist_search_results.artists.items.is_empty() {
         let artist = &artist_search_results.artists.items[0];
@@ -192,7 +185,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Add artist to favorites
         println!("\nAdding artist to favorites...");
-        match client.add_favorite_artist(artist.id).await {
+        match client.add_favorite_artist(artist.id) {
             Ok(_) => {
                 println!("Artist added to favorites!");
             }
@@ -212,7 +205,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !search_results.tracks.items.is_empty() {
         let track = &search_results.tracks.items[0];
         println!("\nRemoving track from favorites...");
-        match client.remove_favorite_track(track.id).await {
+        match client.remove_favorite_track(track.id) {
             Ok(_) => {
                 println!("Track removed from favorites!");
             }
@@ -226,7 +219,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !album_search_results.albums.items.is_empty() {
         let album = &album_search_results.albums.items[0];
         println!("\nRemoving album from favorites...");
-        match client.remove_favorite_album(album.id).await {
+        match client.remove_favorite_album(album.id) {
             Ok(_) => {
                 println!("Album removed from favorites!");
             }
@@ -240,7 +233,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !artist_search_results.artists.items.is_empty() {
         let artist = &artist_search_results.artists.items[0];
         println!("\nRemoving artist from favorites...");
-        match client.remove_favorite_artist(artist.id).await {
+        match client.remove_favorite_artist(artist.id) {
             Ok(_) => {
                 println!("Artist removed from favorites!");
             }

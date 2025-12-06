@@ -4,7 +4,6 @@ use crate::TIDAL_API_BASE_URL;
 use crate::TidalClient;
 use crate::artist::ArtistSummary;
 use crate::track::Track;
-use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -69,16 +68,6 @@ pub struct Playlist {
 
 impl Playlist {
     /// Generate a URL for the playlist cover image at the specified dimensions.
-    ///
-    /// # Arguments
-    ///
-    /// * `height` - Height of the image in pixels
-    /// * `width` - Width of the image in pixels
-    ///
-    /// # Returns
-    ///
-    /// Returns `Some(String)` with the full URL if an image is available,
-    /// or `None` if no image is set.
     pub fn image_url(&self, height: u16, width: u16) -> Option<String> {
         self.image.as_ref().map(|image| {
             let image_path = image.replace('-', "/");
@@ -87,15 +76,6 @@ impl Playlist {
     }
 
     /// Generate a URL for the square playlist cover image at the specified size.
-    ///
-    /// # Arguments
-    ///
-    /// * `size` - Size of the square image in pixels
-    ///
-    /// # Returns
-    ///
-    /// Returns `Some(String)` with the full URL if a square image is available,
-    /// or `None` if no square image is set.
     pub fn square_image_url(&self, size: u16) -> Option<String> {
         self.square_image.as_ref().map(|square_image| {
             let square_image_path = square_image.replace('-', "/");
@@ -105,9 +85,6 @@ impl Playlist {
 }
 
 /// Information about the creator of a playlist.
-///
-/// This structure contains details about who created the playlist,
-/// which can be a user or system-generated content.
 #[derive(Default, Debug, Serialize, Deserialize, Clone)]
 pub struct PlaylistCreator {
     /// The user ID of the playlist creator.
@@ -117,11 +94,6 @@ pub struct PlaylistCreator {
 }
 
 /// A recommended item from a playlist recommendations response.
-///
-/// This structure wraps a track (or potentially other resource types in the future)
-/// along with its type identifier.
-///
-/// This is an internal helper type used only for deserializing the API response.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct PlaylistRecommendationItem {
     /// The recommended track
@@ -133,56 +105,20 @@ struct PlaylistRecommendationItem {
 
 impl TidalClient {
     /// Get playlist information by ID.
-    ///
-    /// # Arguments
-    ///
-    /// * `playlist_id` - The unique identifier (UUID) of the playlist
-    ///
-    /// # Returns
-    ///
-    /// Returns a `Playlist` structure with all available metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let playlist = client.playlist("12345678-1234-1234-1234-123456789abc").await?;
-    /// println!("Playlist: {}", playlist.title);
-    /// ```
-    pub async fn playlist(&self, playlist_id: &str) -> Result<Playlist, Error> {
+    pub fn playlist(&self, playlist_id: &str) -> Result<Playlist, Error> {
         let url = format!("{TIDAL_API_BASE_URL}/playlists/{playlist_id}");
         let params = serde_json::json!({
             "countryCode": self.get_country_code(),
             "locale": self.get_locale(),
             "deviceType": self.get_device_type().as_ref(),
         });
-        let resp: Playlist = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: Playlist = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get all tracks in a specific playlist with pagination support.
-    ///
-    /// # Arguments
-    ///
-    /// * `playlist_id` - The unique identifier (UUID) of the playlist
-    /// * `offset` - Number of tracks to skip (default: 0)
-    /// * `limit` - Maximum number of tracks to return (default: 100)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of tracks in the playlist.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let tracks = client.playlist_tracks("12345678-1234-1234-1234-123456789abc", Some(0), Some(20)).await?;
-    /// for track in tracks.items {
-    ///     println!("Track: {}", track.title);
-    /// }
-    /// ```
-    pub async fn playlist_tracks(
+    pub fn playlist_tracks(
         &self,
         playlist_id: &str,
         offset: Option<u32>,
@@ -199,31 +135,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<Track> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<Track> = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Create a new playlist for the authenticated user.
-    ///
-    /// # Arguments
-    ///
-    /// * `title` - The title of the new playlist
-    /// * `description` - A description of the playlist
-    ///
-    /// # Returns
-    ///
-    /// Returns the newly created `Playlist` with all metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let playlist = client.create_playlist("My Favorites", "A collection of my favorite songs").await?;
-    /// println!("Created playlist: {}", playlist.title);
-    /// ```
-    pub async fn create_playlist(&self, title: &str, description: &str) -> Result<Playlist, Error> {
+    pub fn create_playlist(&self, title: &str, description: &str) -> Result<Playlist, Error> {
         let user_id = self
             .get_user_id()
             .ok_or(Error::UserAuthenticationRequired)?;
@@ -235,30 +153,12 @@ impl TidalClient {
             "locale": self.get_locale(),
             "deviceType": self.get_device_type().as_ref(),
         });
-        let resp: Playlist = self
-            .do_request(Method::POST, &url, Some(params), None)
-            .await?;
+        let resp: Playlist = self.do_request("POST", &url, Some(params), None)?;
         Ok(resp)
     }
 
-    /// Add multiple tracks to a playlist.
-    ///
-    /// # Arguments
-    ///
-    /// * `playlist_id` - The unique identifier (UUID) of the playlist
-    /// * `playlist_etag` - The ETag from the playlist (required for concurrency control)
-    /// * `track_ids` - Vector of track IDs to add to the playlist
-    /// * `add_dupes` - Whether to add duplicate tracks (true) or fail if duplicates exist (false)
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let playlist = client.playlist("12345678-1234-1234-1234-123456789abc").await?;
-    /// let track_ids = vec![123456789, 987654321];
-    /// client.add_tracks_to_playlist(&playlist.uuid, &playlist.etag.unwrap(), track_ids, false).await?;
-    /// println!("Tracks added to playlist!");
-    /// ```
-    pub async fn add_tracks_to_playlist(
+    /// Add one or more tracks to a playlist.
+    pub fn add_tracks_to_playlist(
         &self,
         playlist_id: &str,
         playlist_etag: &str,
@@ -284,29 +184,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let _: Value = self
-            .do_request(Method::POST, &url, Some(params), Some(playlist_etag))
-            .await?;
+        let _: Value = self.do_request("POST", &url, Some(params), Some(playlist_etag))?;
 
         Ok(())
     }
 
     /// Remove a track from a playlist by its index position.
-    ///
-    /// # Arguments
-    ///
-    /// * `playlist_id` - The unique identifier (UUID) of the playlist
-    /// * `playlist_etag` - The ETag from the playlist (required for concurrency control)
-    /// * `index` - The zero-based index of the track to remove
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let playlist = client.playlist("12345678-1234-1234-1234-123456789abc").await?;
-    /// client.remove_track_from_playlist_by_index(&playlist.uuid, &playlist.etag.unwrap(), 0).await?;
-    /// println!("Track removed from playlist!");
-    /// ```
-    pub async fn remove_track_from_playlist_by_index(
+    pub fn remove_track_from_playlist_by_index(
         &self,
         playlist_id: &str,
         playlist_etag: &str,
@@ -314,51 +198,24 @@ impl TidalClient {
     ) -> Result<(), Error> {
         let url = format!("{TIDAL_API_BASE_URL}/playlists/{playlist_id}/items/{index}");
 
-        let _: Value = self
-            .do_request(Method::DELETE, &url, None, Some(playlist_etag))
-            .await?;
+        let _: Value = self.do_request("DELETE", &url, None, Some(playlist_etag))?;
 
         Ok(())
     }
 
     /// Remove a specific track from a playlist by track ID.
-    ///
-    /// This method will search through the playlist to find the track
-    /// and remove it. If the track appears multiple times, only the
-    /// first occurrence will be removed.
-    ///
-    /// # Arguments
-    ///
-    /// * `playlist_id` - The unique identifier (UUID) of the playlist
-    /// * `playlist_etag` - The ETag from the playlist (required for concurrency control)
-    /// * `track_id` - The unique identifier of the track to remove
-    ///
-    /// # Returns
-    ///
-    /// Returns an error if the track is not found in the playlist.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let playlist = client.playlist("12345678-1234-1234-1234-123456789abc").await?;
-    /// client.remove_track_from_playlist(&playlist.uuid, &playlist.etag.unwrap(), 123456789).await?;
-    /// println!("Track removed from playlist!");
-    /// ```
-    pub async fn remove_track_from_playlist(
+    pub fn remove_track_from_playlist(
         &self,
         playlist_id: &str,
         playlist_etag: &str,
         track_id: u64,
     ) -> Result<(), Error> {
         // Find the index of the track in the playlist
-
         let track_index: Option<u32>;
         let mut offset: u32 = 0;
 
         'outer: loop {
-            let playlist_tracks = self
-                .playlist_tracks(playlist_id, Some(offset), None)
-                .await?;
+            let playlist_tracks = self.playlist_tracks(playlist_id, Some(offset), None)?;
 
             for (index, track) in playlist_tracks.items.iter().enumerate() {
                 if track.id == track_id {
@@ -382,32 +239,13 @@ impl TidalClient {
             track_id,
         ))?;
 
-        self.remove_track_from_playlist_by_index(playlist_id, playlist_etag, track_index as usize)
-            .await?;
+        self.remove_track_from_playlist_by_index(playlist_id, playlist_etag, track_index as usize)?;
 
         Ok(())
     }
 
     /// Get all playlists created by the authenticated user.
-    ///
-    /// # Arguments
-    ///
-    /// * `offset` - Number of playlists to skip (default: 0)
-    /// * `limit` - Maximum number of playlists to return (default: 100)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of playlists created by the user.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let playlists = client.user_playlists(None, Some(10)).await?;
-    /// for playlist in playlists.items {
-    ///     println!("Playlist: {}", playlist.title);
-    /// }
-    /// ```
-    pub async fn user_playlists(
+    pub fn user_playlists(
         &self,
         offset: Option<u32>,
         limit: Option<u32>,
@@ -426,45 +264,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<Playlist> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<Playlist> = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get recommended tracks for a specific playlist with pagination support.
-    ///
-    /// This method retrieves tracks that Tidal recommends based on the
-    /// playlist's content and user preferences.
-    ///
-    /// # Arguments
-    ///
-    /// * `playlist_id` - The unique identifier (UUID) of the playlist
-    /// * `offset` - Number of recommendations to skip (default: 0)
-    /// * `limit` - Maximum number of recommendations to return (default: 50)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of recommended tracks for the playlist.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let recommendations = client.playlist_recommendations(
-    ///     "12345678-1234-1234-1234-123456789abc",
-    ///     Some(0),
-    ///     Some(50)
-    /// ).await?;
-    /// for track in recommendations.items {
-    ///     println!(
-    ///         "Recommended: {} by {}",
-    ///         track.title,
-    ///         track.artists[0].name
-    ///     );
-    /// }
-    /// ```
-    pub async fn playlist_recommendations(
+    pub fn playlist_recommendations(
         &self,
         playlist_id: &str,
         offset: Option<u32>,
@@ -481,9 +287,8 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<PlaylistRecommendationItem> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<PlaylistRecommendationItem> =
+            self.do_request("GET", &url, Some(params), None)?;
 
         // Convert the internal recommendation wrapper type into a bare `List<Track>`
         let tracks: Vec<Track> = resp.items.into_iter().map(|rec| rec.item).collect();

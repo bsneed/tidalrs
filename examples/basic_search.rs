@@ -7,8 +7,7 @@
 
 use tidalrs::{ResourceType, SearchQuery, TidalClient};
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging
     env_logger::init();
 
@@ -25,7 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ]);
 
     println!("Searching for: {}", query.query);
-    let results = client.search(query).await?;
+    let results = client.search(query)?;
 
     // Display artists
     if !results.artists.items.is_empty() {

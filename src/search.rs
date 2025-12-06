@@ -8,7 +8,6 @@ use crate::TidalClient;
 use crate::album::Album;
 use crate::artist::Artist;
 use crate::track::Track;
-use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -38,18 +37,6 @@ pub struct SearchQuery<'a> {
 
 impl<'a> SearchQuery<'a> {
     /// Create a new search query with the specified search string.
-    ///
-    /// # Arguments
-    ///
-    /// * `query` - The search query string
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// use tidalrs::SearchQuery;
-    ///
-    /// let search = SearchQuery::new("The Beatles");
-    /// ```
     pub fn new(query: &'a str) -> Self {
         Self {
             query,
@@ -66,34 +53,8 @@ impl<'a> SearchQuery<'a> {
 
 impl TidalClient {
     /// Search for content in the Tidal catalog.
-    ///
-    /// This method performs a search across multiple content types
-    /// and returns results organized by type.
-    ///
-    /// # Arguments
-    ///
-    /// * `search` - The search query parameters
-    ///
-    /// # Returns
-    ///
-    /// Returns a `SearchResults` structure containing all matching content
-    /// organized by type (artists, albums, tracks, playlists, etc.).
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let search_query = tidalrs::SearchQuery::new("The Beatles");
-    /// let results = client.search(search_query).await?;
-    ///
-    /// for artist in results.artists.items {
-    ///     println!("Artist: {}", artist.name);
-    /// }
-    /// for album in results.albums.items {
-    ///     println!("Album: {}", album.title);
-    /// }
-    /// ```
     #[allow(clippy::too_many_arguments)]
-    pub async fn search<'a>(&self, search: SearchQuery<'a>) -> Result<SearchResults, Error> {
+    pub fn search<'a>(&self, search: SearchQuery<'a>) -> Result<SearchResults, Error> {
         let url = format!("{TIDAL_API_BASE_URL}/search/top-hits");
 
         let mut params = serde_json::json!({ "query": search.query });
@@ -145,18 +106,13 @@ impl TidalClient {
             params["supportsUserData"] = Value::Bool(supports_user_data);
         }
 
-        let resp: SearchResults = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: SearchResults = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 }
 
 /// Results from a search operation in the Tidal catalog.
-///
-/// This structure contains all matching content organized by type,
-/// along with pagination information and top hits.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SearchResults {
     /// Matching albums
@@ -197,7 +153,7 @@ pub struct SearchResults {
 }
 
 impl SearchResults {
-    /// Get the maximum total number of items, useful for pagination. Returns the total for the item with the largest total.
+    /// Get the maximum total number of items, useful for pagination.
     pub fn max_total(&self) -> usize {
         self.albums
             .total

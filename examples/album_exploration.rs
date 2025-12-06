@@ -9,8 +9,7 @@
 
 use tidalrs::{AlbumType, Authz, TidalClient};
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging
     env_logger::init();
 
@@ -42,7 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     query.limit = Some(1);
     query.search_types = Some(vec![tidalrs::ResourceType::Album]);
 
-    let search_results = client.search(query).await?;
+    let search_results = client.search(query)?;
 
     if search_results.albums.items.is_empty() {
         println!("No albums found");
@@ -62,7 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get detailed album information
     println!("\nGetting detailed album information...");
-    let detailed_album = client.album(album.id).await?;
+    let detailed_album = client.album(album.id)?;
 
     println!("Album Details:");
     println!("  Title: {}", detailed_album.title);
@@ -92,9 +91,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get album tracks
     println!("\nGetting album tracks...");
-    let album_tracks = client
-        .album_tracks(detailed_album.id, Some(0), Some(50))
-        .await?;
+    let album_tracks = client.album_tracks(detailed_album.id, Some(0), Some(50))?;
 
     println!("Found {} tracks:", album_tracks.total);
     for (index, track) in album_tracks.items.iter().enumerate() {
@@ -128,7 +125,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let artist = &detailed_album.artists[0];
         println!("\nGetting artist information...");
 
-        let artist_info = client.artist(artist.id).await?;
+        let artist_info = client.artist(artist.id)?;
         println!("Artist Details:");
         println!("  Name: {}", artist_info.name);
         println!("  ID: {}", artist_info.id);
@@ -142,14 +139,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Get artist's albums
         println!("\nGetting artist's albums...");
-        let artist_albums = client
-            .artist_albums(
-                artist_info.id,
-                None, // All album types
-                Some(0),
-                Some(20),
-            )
-            .await?;
+        let artist_albums = client.artist_albums(
+            artist_info.id,
+            None, // All album types
+            Some(0),
+            Some(20),
+        )?;
 
         println!(
             "Found {} albums by {}:",
@@ -169,14 +164,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Get specific album types
         println!("\nGetting artist's singles and EPs...");
-        let singles_and_eps = client
-            .artist_albums(
-                artist_info.id,
-                Some(AlbumType::EpsAndSingles),
-                Some(0),
-                Some(10),
-            )
-            .await?;
+        let singles_and_eps = client.artist_albums(
+            artist_info.id,
+            Some(AlbumType::EpsAndSingles),
+            Some(0),
+            Some(10),
+        )?;
 
         if !singles_and_eps.items.is_empty() {
             println!("Found {} singles and EPs:", singles_and_eps.total);
@@ -186,15 +179,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         // Get compilations
-        println!("\n📀 Getting artist's compilations...");
-        let compilations = client
-            .artist_albums(
-                artist_info.id,
-                Some(AlbumType::Compilations),
-                Some(0),
-                Some(10),
-            )
-            .await?;
+        println!("\nGetting artist's compilations...");
+        let compilations = client.artist_albums(
+            artist_info.id,
+            Some(AlbumType::Compilations),
+            Some(0),
+            Some(10),
+        )?;
 
         if !compilations.items.is_empty() {
             println!("Found {} compilations:", compilations.total);
@@ -212,9 +203,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while total_processed < album_tracks.total && total_processed < 15 {
         // Limit to first 15 tracks
-        let page = client
-            .album_tracks(detailed_album.id, Some(offset), Some(limit))
-            .await?;
+        let page = client.album_tracks(detailed_album.id, Some(offset), Some(limit))?;
 
         println!(
             "Page {} (offset: {}, limit: {}):",

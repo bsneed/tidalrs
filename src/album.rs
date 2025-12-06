@@ -8,16 +8,13 @@ use crate::TIDAL_API_BASE_URL;
 use crate::TidalClient;
 use crate::artist::ArtistSummary;
 use crate::track::Track;
-use reqwest::Method;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use strum_macros::AsRefStr;
 use strum_macros::EnumString;
 
 /// Types of albums available in the Tidal catalog.
-///
-/// This enum represents different album formats and categories
-/// that can be used for filtering album searches.
 #[derive(
     Default, Debug, Serialize, Deserialize, EnumString, AsRefStr, PartialEq, Eq, Copy, Clone,
 )]
@@ -40,9 +37,6 @@ pub enum AlbumType {
 }
 
 /// Represents an album from the Tidal catalog.
-///
-/// This structure contains all available information about an album,
-/// including metadata, artwork, streaming availability, and track counts.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Album {
@@ -53,8 +47,6 @@ pub struct Album {
     pub artists: Vec<ArtistSummary>,
 
     /// Audio quality level available for this album for standard streaming
-    ///
-    /// Higher quality streams may be available than is indicated here when using MPEG-DASH for playback.
     pub audio_quality: AudioQuality,
     /// Total duration of the album in seconds
     pub duration: u32,
@@ -69,8 +61,6 @@ pub struct Album {
     pub media_metadata: Option<MediaMetadata>,
 
     /// Album cover image identifier
-    ///
-    /// Use cover_url() to get the full URL of the cover image.
     pub cover: Option<String>,
     /// Video cover identifier (if available)
     pub video_cover: Option<String>,
@@ -121,16 +111,6 @@ pub struct Album {
 
 impl Album {
     /// Generate a URL for the album cover image at the specified dimensions.
-    ///
-    /// # Arguments
-    ///
-    /// * `height` - Height of the image in pixels
-    /// * `width` - Width of the image in pixels
-    ///
-    /// # Returns
-    ///
-    /// Returns `Some(String)` with the full URL if a cover is available,
-    /// or `None` if no cover image is set.
     pub fn cover_url(&self, height: u16, width: u16) -> Option<String> {
         self.cover.as_ref().map(|cover| {
             let cover_path = cover.replace('-', "/");
@@ -140,9 +120,6 @@ impl Album {
 }
 
 /// Represents an album that has been added to a user's favorites.
-///
-/// This structure includes the album data along with metadata
-/// about when it was added to favorites.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct FavoriteAlbum {
@@ -154,22 +131,7 @@ pub struct FavoriteAlbum {
 
 impl TidalClient {
     /// Get album information by ID.
-    ///
-    /// # Arguments
-    ///
-    /// * `album_id` - The unique identifier of the album
-    ///
-    /// # Returns
-    ///
-    /// Returns an `Album` structure with all available metadata.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let album = client.album(123456789).await?;
-    /// println!("Album: {} by {}", album.title, album.artists[0].name);
-    /// ```
-    pub async fn album(&self, album_id: u64) -> Result<Album, Error> {
+    pub fn album(&self, album_id: u64) -> Result<Album, Error> {
         let url = format!("{TIDAL_API_BASE_URL}/albums/{album_id}");
 
         let params = serde_json::json!({
@@ -178,34 +140,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: Album = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: Album = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Get all tracks for a specific album with pagination support.
-    ///
-    /// # Arguments
-    ///
-    /// * `album_id` - The unique identifier of the album
-    /// * `offset` - Number of tracks to skip (default: 0)
-    /// * `limit` - Maximum number of tracks to return (default: 100)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of tracks belonging to the album.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let tracks = client.album_tracks(123456789, Some(0), Some(20)).await?;
-    /// for track in tracks.items {
-    ///     println!("Track: {}", track.title);
-    /// }
-    /// ```
-    pub async fn album_tracks(
+    pub fn album_tracks(
         &self,
         album_id: u64,
         offset: Option<u32>,
@@ -224,34 +165,12 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<Track> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<Track> = self.do_request("GET", &url, Some(params), None)?;
         Ok(resp)
     }
 
     /// Get the authenticated user's favorite albums with pagination and sorting.
-    ///
-    /// # Arguments
-    ///
-    /// * `offset` - Number of albums to skip (default: 0)
-    /// * `limit` - Maximum number of albums to return (default: 100)
-    /// * `order` - Sort order (default: Date)
-    /// * `order_direction` - Sort direction (default: Desc)
-    ///
-    /// # Returns
-    ///
-    /// Returns a paginated list of albums the user has favorited.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// let favorites = client.favorite_albums(None, Some(10), None, None).await?;
-    /// for favorite in favorites.items {
-    ///     println!("Favorite: {}", favorite.item.title);
-    /// }
-    /// ```
-    pub async fn favorite_albums(
+    pub fn favorite_albums(
         &self,
         offset: Option<u32>,
         limit: Option<u32>,
@@ -276,26 +195,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let resp: List<FavoriteAlbum> = self
-            .do_request(Method::GET, &url, Some(params), None)
-            .await?;
+        let resp: List<FavoriteAlbum> = self.do_request("GET", &url, Some(params), None)?;
 
         Ok(resp)
     }
 
     /// Add an album to the authenticated user's favorites.
-    ///
-    /// # Arguments
-    ///
-    /// * `album_id` - The unique identifier of the album to favorite
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// client.add_favorite_album(123456789).await?;
-    /// println!("Album added to favorites!");
-    /// ```
-    pub async fn add_favorite_album(&self, album_id: u64) -> Result<(), Error> {
+    pub fn add_favorite_album(&self, album_id: u64) -> Result<(), Error> {
         let user_id = self
             .get_user_id()
             .ok_or(Error::UserAuthenticationRequired)?;
@@ -308,26 +214,13 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let _: Value = self
-            .do_request(Method::POST, &url, Some(params), None)
-            .await?;
+        let _: Value = self.do_request("POST", &url, Some(params), None)?;
 
         Ok(())
     }
 
     /// Remove an album from the authenticated user's favorites.
-    ///
-    /// # Arguments
-    ///
-    /// * `album_id` - The unique identifier of the album to remove from favorites
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// client.remove_favorite_album(123456789).await?;
-    /// println!("Album removed from favorites!");
-    /// ```
-    pub async fn remove_favorite_album(&self, album_id: u64) -> Result<(), Error> {
+    pub fn remove_favorite_album(&self, album_id: u64) -> Result<(), Error> {
         let user_id = self
             .get_user_id()
             .ok_or(Error::UserAuthenticationRequired)?;
@@ -339,9 +232,7 @@ impl TidalClient {
             "deviceType": self.get_device_type().as_ref(),
         });
 
-        let _: Value = self
-            .do_request(Method::DELETE, &url, Some(params), None)
-            .await?;
+        let _: Value = self.do_request("DELETE", &url, Some(params), None)?;
 
         Ok(())
     }

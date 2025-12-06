@@ -2,18 +2,15 @@
 //!
 //! This example shows how to:
 //! - Get track streaming information
-//! - Download and stream audio
+//! - Get streaming URLs for playback
 //! - Handle different audio qualities
 //!
-//! Note: This example requires the `rodio` crate for audio playback.
-//! Add it to your Cargo.toml:
-//! [dependencies]
-//! rodio = "0.21"
+//! Note: For actual audio playback, you can use the streaming URL with
+//! an audio library like `rodio` or `symphonia`.
 
 use tidalrs::{AudioQuality, Authz, TidalClient};
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize logging
     env_logger::init();
 
@@ -45,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     query.limit = Some(1);
     query.search_types = Some(vec![tidalrs::ResourceType::Track]);
 
-    let search_results = client.search(query).await?;
+    let search_results = client.search(query)?;
 
     if search_results.tracks.items.is_empty() {
         println!("No tracks found");
@@ -79,43 +76,42 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
 
     for quality in qualities {
-        println!("\nTesting {} quality...", format!("{:?}", quality));
+        println!("\nTesting {:?} quality...", quality);
 
-        match client.track_stream(track.id, quality).await {
+        match client.track_stream(track.id, quality) {
             Ok(stream) => {
-                println!("Stream available for {} quality", format!("{:?}", quality));
+                println!("Stream available for {:?} quality", quality);
                 println!("  Codec: {}", stream.codec);
                 println!("  Audio Mode: {}", stream.audio_mode);
                 println!("  URLs: {}", stream.urls.len());
 
                 if let Some(primary_url) = stream.primary_url() {
-                    println!("  Primary URL: {}...", &primary_url[..50]);
+                    let display_len = primary_url.len().min(80);
+                    println!("  Primary URL: {}...", &primary_url[..display_len]);
                 }
 
-                let audio_stream = stream.stream().await?;
-
-                let device_output =
-                    rodio::stream::OutputStreamBuilder::open_default_stream().unwrap();
-                let sink = rodio::Sink::connect_new(device_output.mixer());
-                let decoder = rodio::Decoder::new(audio_stream).unwrap();
-                sink.append(decoder);
-                sink.play();
-                sink.sleep_until_end();
+                // To play this audio, you could:
+                // 1. Download the URL content with ureq/reqwest
+                // 2. Feed it to rodio::Decoder
+                // 3. Play through an output stream
+                //
+                // Example (pseudocode):
+                //   let response = ureq::get(primary_url).call()?;
+                //   let reader = std::io::BufReader::new(response.into_reader());
+                //   let decoder = rodio::Decoder::new(reader)?;
+                //   sink.append(decoder);
 
                 break; // Use the first available quality
             }
             Err(e) => {
-                println!("{} quality not available: {}", format!("{:?}", quality), e);
+                println!("{:?} quality not available: {}", quality, e);
             }
         }
     }
 
     // Get track playback info (alternative method)
     println!("\nGetting track playback info...");
-    match client
-        .track_playback_info(track.id, AudioQuality::High)
-        .await
-    {
+    match client.track_playback_info(track.id, AudioQuality::High) {
         Ok(playback_info) => {
             println!("Playback info retrieved:");
             println!("  Asset Presentation: {}", playback_info.asset_presentation);
@@ -143,15 +139,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Get DASH playback info (for advanced streaming)
     println!("\nGetting DASH playback info...");
-    match client
-        .track_dash_playback_info(track.id, AudioQuality::Lossless)
-        .await
-    {
+    match client.track_dash_playback_info(track.id, AudioQuality::Lossless) {
         Ok(dash_info) => {
             println!("DASH playback info retrieved:");
             println!("  Audio Quality: {:?}", dash_info.audio_quality);
             println!("  Bit Depth: {:?} bits", dash_info.bit_depth);
-            println!("  Sample Rate: {} Hz", dash_info.sample_rate);
             println!("  Manifest MIME Type: {}", dash_info.manifest_mime_type);
 
             // Decode the manifest (it's base64 encoded)
@@ -172,11 +164,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    println!("\n🎉 Audio streaming example completed!");
+    println!("\nAudio streaming example completed!");
     println!("\nTo actually play audio, you would:");
-    println!("  1. Use the stream() method to get a StreamDownload");
-    println!("  2. Use an audio library like rodio to play the stream");
-    println!("  3. Handle audio device selection and playback controls");
+    println!("  1. Get the streaming URL via track_stream().primary_url()");
+    println!("  2. Download the audio data (e.g., with ureq)");
+    println!("  3. Use an audio library like rodio to decode and play");
+    println!("  4. Handle audio device selection and playback controls");
 
     Ok(())
 }
